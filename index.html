@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loan Eligibility Classifier</title><style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#111e31;--line:#263952;--text:#edf5ff;--muted:#9eb0c8;--accent:#54ddb1}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#153b38 0,transparent 35%),var(--bg);color:var(--text);font:16px/1.55 system-ui,Segoe UI,sans-serif}.wrap{max-width:1050px;margin:auto;padding:32px 18px}.tag{color:var(--accent);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:12px}h1{font-size:clamp(30px,5vw,48px);margin:8px 0}p{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;margin-top:24px}.card{background:#111e31ef;border:1px solid var(--line);border-radius:18px;padding:22px}label{display:block;color:#c5d5e8;font-size:14px;margin:14px 0 6px}input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #38516f;background:#091525;color:white;font:inherit}button{margin-top:20px;width:100%;padding:14px;border:0;border-radius:11px;background:linear-gradient(90deg,#079b83,#3974d8);color:white;font-weight:800;font-size:16px;cursor:pointer}.metric{font-size:23px;font-weight:750}.result{font-size:27px;font-weight:800;color:#63e5ba;margin:8px 0}.small{font-size:13px}.warn{border-left:4px solid #e7ae43;padding:12px;background:#2b2417;border-radius:8px;color:#f6d99c}.foot{margin-top:22px;color:var(--muted);font-size:13px}a{color:#71e6c4}</style></head>
+<body><main class="wrap"><div class="tag">Machine Learning · Project 02</div><h1>🏦 Loan Eligibility Classifier</h1><p>Logistic Regression model · Runs entirely in your browser · No server, API key or sign-in.</p>
+<div class="warn"><b>EDUCATIONAL DEMO ONLY.</b> This model uses synthetic data and must never be used to assess real people, approve or reject loan applications, rank applicants or make lending decisions.</div>
+<div class="grid"><section class="card"><h2>Sample application inputs</h2>
+<label for="income">Monthly income (₹)</label><input id="income" type="number" min="12000" max="180000" step="1000" value="50000">
+<label for="loan">Requested loan amount (₹)</label><input id="loan" type="number" min="30000" max="1200000" step="10000" value="300000">
+<label for="age">Age</label><input id="age" type="number" min="21" max="60" value="30">
+<label for="credit">Credit score (synthetic demo input)</label><input id="credit" type="number" min="300" max="850" value="700">
+<label for="employment">Employment type</label><select id="employment"><option value="1">Salaried</option><option value="0">Self-employed</option></select>
+<label for="dependents">Number of dependents</label><select id="dependents"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select>
+<button id="classify">Run educational demo</button><div id="output" aria-live="polite"></div></section>
+<section class="card"><h2>Model evaluation</h2><p>Stratified held-out test set · 360 synthetic records</p><div class="grid"><div><div class="small">Accuracy</div><div class="metric">93.89%</div></div><div><div class="small">Precision</div><div class="metric">84.00%</div></div><div><div class="small">Recall</div><div class="metric">86.30%</div></div><div><div class="small">F1 score</div><div class="metric">85.14%</div></div><div><div class="small">ROC-AUC</div><div class="metric">97.95%</div></div></div><hr style="border-color:#263952;margin:24px 0"><h3>Confusion matrix</h3><p>Actual rows × predicted columns</p><div class="grid"><div><div class="small">True negative</div><div class="metric">275</div></div><div><div class="small">False positive</div><div class="metric">12</div></div><div><div class="small">False negative</div><div class="metric">10</div></div><div><div class="small">True positive</div><div class="metric">63</div></div></div><p>The fitted Logistic Regression coefficients and scaling values are embedded in this page. The probability is calculated locally in JavaScript.</p></section></div>
+<div class="foot">Dataset: 1,800 generated records · Random seed: 21 · Model: scikit-learn LogisticRegression · Static browser inference.<br><a href="https://github.com/Thrilokko228/loan-eligibility-classifier">GitHub source repository</a></div></main>
+<script>
+"use strict";
+const model = {
+  mean: [95664.83888888889,623311.2381944444,40.727777777777774,577.0145833333333,0.4986111111111111,2.047222222222222],
+  scale: [48576.39307292619,340948.3840194727,11.438096945226293,160.20136784543573,0.49999807098393323,1.3966201486109862],
+  coef: [1.7363340380170085,-1.8015196977400447,0.11636785373200523,4.384190019499115,0.349602742881802,-0.4965880074570704],
+  intercept: -4.734863150869249
+};
+const fields = [
+  {id:"income",name:"Monthly income",min:12000,max:180000},
+  {id:"loan",name:"Requested loan amount",min:30000,max:1200000},
+  {id:"age",name:"Age",min:21,max:60},
+  {id:"credit",name:"Credit score",min:300,max:850},
+  {id:"employment",name:"Employment type",min:0,max:1},
+  {id:"dependents",name:"Number of dependents",min:0,max:4}
+];
+const output = document.getElementById("output");
+function showError(message, field) {
+  output.innerHTML = '<div role="alert" style="margin-top:16px;padding:14px;border:1px solid #a65c5c;background:#3b2228;border-radius:10px;color:#ffd0d0"><b>Input needs attention</b><p style="color:#ffd0d0;margin:6px 0 0">'+message+'</p></div>';
+  if (field) {
+    const el = document.getElementById(field.id);
+    el.setAttribute("aria-invalid","true");
+    el.focus();
+  }
+}
+function runEducationalDemo() {
+  fields.forEach(field => document.getElementById(field.id).removeAttribute("aria-invalid"));
+  const values = [];
+  for (const field of fields) {
+    const el = document.getElementById(field.id);
+    const value = el.value.trim() === "" ? NaN : Number(el.value);
+    if (!Number.isFinite(value)) {
+      showError(field.name + " is required. Enter a valid number.", field);
+      return;
+    }
+    if (value < field.min || value > field.max) {
+      showError(field.name + " must be between " + field.min.toLocaleString("en-IN") + " and " + field.max.toLocaleString("en-IN") + ".", field);
+      return;
+    }
+    values.push(value);
+  }
+  let score = model.intercept;
+  values.forEach((value,i) => { score += ((value-model.mean[i])/model.scale[i])*model.coef[i]; });
+  const probability = 1/(1+Math.exp(-score));
+  if (!Number.isFinite(probability)) {
+    showError("The calculation could not be completed. Please check the entered values and try again.");
+    return;
+  }
+  const isEligible = probability >= 0.5;
+  const label = isEligible ? "ELIGIBLE" : "NOT ELIGIBLE";
+  const tone = isEligible
+    ? {border:"#267e63",background:"#12382f",color:"#83edc3"}
+    : {border:"#8b5555",background:"#3b2228",color:"#ffb2b2"};
+  output.innerHTML =
+    '<div style="margin-top:18px;padding:18px;border:1px solid '+tone.border+';background:'+tone.background+';border-radius:14px;text-align:center">' +
+      '<div style="font-size:12px;letter-spacing:.12em;color:#c5d5e8">DEMO CLASSIFICATION</div>' +
+      '<div role="status" aria-live="polite" style="font-size:clamp(26px,5vw,36px);font-weight:900;color:'+tone.color+';margin:6px 0">'+label+'</div>' +
+      '<div style="color:#edf5ff">Model probability: <b>'+ (probability*100).toFixed(1) +'%</b></div>' +
+    '</div>' +
+    '<p class="small">Synthetic-data educational output only. This is not a real eligibility assessment or a lending decision.</p>';
+}
+document.getElementById("classify").addEventListener("click",runEducationalDemo);
+document.getElementById("classify").type = "button";
+fields.forEach(field => {
+  const el = document.getElementById(field.id);
+  el.addEventListener("input", () => el.removeAttribute("aria-invalid"));
+  el.addEventListener("change", () => el.removeAttribute("aria-invalid"));
+});
+runEducationalDemo();
+</script></body></html>
